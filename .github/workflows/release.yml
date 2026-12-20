@@ -1,0 +1,28 @@
+name: Release Foundry module
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --check replay.js
+          tag="v$(node -p "require('./module.json').version")"
+          files=(module.json replay.js README.md)
+          if test -f LICENSE; then files+=(LICENSE); fi
+          zip -q manual-dice-replay.zip "${files[@]}"
+          unzip -t manual-dice-replay.zip
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" module.json manual-dice-replay.zip --target "$GITHUB_SHA" --title "Manual Dice Replay $tag" --notes "Install using the module.json manifest."
+          fi
